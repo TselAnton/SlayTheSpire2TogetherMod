@@ -1,7 +1,13 @@
 # Friend View 1.4.1 — compatibility with Slay the Spire 2 v0.111.1
 
-Prepared on 2026-12-08 on `codex/compat-1.4.1`. Local compatibility patch;
-no Steam upload or Git push has been performed.
+Prepared on 2026-12-08 on `codex/compat-1.4.1`, then published at the author's
+request to [GitHub](https://github.com/TselAnton/SlayTheSpire2TogetherMod/releases/tag/v1.4.1)
+and [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3819332749).
+Tag `v1.4.1` points to `f0ff855`; the compatibility implementation is `e838064`.
+The four GitHub asset digests match the local files. The Workshop update changed
+content, description and patch notes only; the primary cover URL and all seven
+ordered gallery entries match the pre-publication snapshot exactly. Archived
+reports describe the pre-publication state and were not rewritten after release.
 
 ## Root cause and adaptation
 

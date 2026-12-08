@@ -67,6 +67,6 @@ Esc или штатное действие отмены на геймпаде (�
 
 ## Распространение и лицензия
 
-[Страница Friend View в Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3819332749) · [Предыдущий опубликованный релиз 1.4.0](https://github.com/TselAnton/SlayTheSpire2TogetherMod/releases/tag/v1.4.0). Патч 1.4.1 подготовлен локально для v0.111.1; результаты проверки и её границы — в [отчёте](docs/RELEASE_1.4.1.md).
+[Страница Friend View в Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3819332749) · [Скачать релиз 1.4.1](https://github.com/TselAnton/SlayTheSpire2TogetherMod/releases/tag/v1.4.1). Патч 1.4.1 опубликован для игры v0.111.1; результаты проверки и её границы — в [отчёте](docs/RELEASE_1.4.1.md).
 
 Собственный код — MIT. Использованы Universal Modder, ILSpy, Harmony из поставки игры и Godot.NET.Sdk. Подключение к встроенному загрузчику основано на [STS2FirstMod](https://github.com/jiegec/STS2FirstMod). Игровые ассеты принадлежат Mega Crit и не включены в мод. Код разработан с помощью OpenAI Codex; новые изображения и аудио с помощью ИИ не создавались.
