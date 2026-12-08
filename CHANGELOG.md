@@ -1,4 +1,14 @@
-# 1.4.0 (local candidate)
+# 1.4.1
+
+- Update compatibility to Slay the Spire 2 v0.111.1; require the same patch on every co-op client.
+- Fix initialization abort caused by the new profile-directory overload. Explicit native profile overrides remain untouched.
+- Adapt room observers to the new lobby participant and rejoin APIs.
+- Replace removed controller-only UI nodes with native keyboard/controller hotkey hints and align them beside Friend View buttons.
+- Update confirmation input and Spine track handling; release temporary animation tracks on the game thread.
+- Keep the startup shutdown safeguard at the new Sentry native bridge call.
+- Update the isolated game lab and protocol dependencies for the current game; see docs/RELEASE_1.4.1.md for verification and limits.
+
+# 1.4.0
 
 - Native watched-player combat HUD, Osty for any character, Regent stars and Defect orbs.
 - Player-specific enemy intent/stolen-card visuals and target-aware card previews.

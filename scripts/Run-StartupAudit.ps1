@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $repoDir = Split-Path -Parent $PSScriptRoot
 $labDir = Join-Path $repoDir 'artifacts/lab'
 $labExe = (Resolve-Path -LiteralPath (Join-Path $labDir 'SlayTheSpire2.exe')).Path
-$auditDir = Join-Path $repoDir 'artifacts/validation-1.4.0'
+$auditDir = Join-Path $repoDir 'artifacts/validation-1.4.1'
 if ($Runs -lt 1 -or $Runs -gt 20) { throw 'Choose 1 to 20 isolated startup runs.' }
 if (Get-Process SlayTheSpire2 -ErrorAction SilentlyContinue | Where-Object Path -eq $labExe) { throw 'Finish and stop the current isolated lab first.' }
 $hash = (Get-FileHash -LiteralPath "$labDir/mods/Sts2Demo/Sts2Demo.dll" -Algorithm SHA256).Hash
@@ -22,7 +22,7 @@ for ($index = 1; $index -le $Runs; $index++) {
     do {
         Start-Sleep -Milliseconds 500
         if (Test-Path -LiteralPath $logPath) {
-            $passed = [IO.File]::ReadAllText($logPath).Contains('[DemoLab] STARTUP PASS: reached native main menu.')
+            $passed = (Get-Content -LiteralPath $logPath -Raw).Contains('[DemoLab] STARTUP PASS: reached native main menu.')
         }
         $running = @(Get-Process SlayTheSpire2 -ErrorAction SilentlyContinue | Where-Object Path -eq $labExe)
         if (-not $trackedProcess -and $running.Count -gt 0) { $trackedProcess = $running[0]; $null = $trackedProcess.Handle }

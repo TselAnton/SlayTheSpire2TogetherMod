@@ -6,7 +6,7 @@ using Sts2Demo.Core;
 namespace Sts2Demo;
 
 /// <summary>Only select a directory; never copy, merge, read or write save files.</summary>
-[HarmonyPatch(typeof(UserDataPathProvider), nameof(UserDataPathProvider.GetProfileDir))]
+[HarmonyPatch(typeof(UserDataPathProvider), nameof(UserDataPathProvider.GetProfileDir), [typeof(int)])]
 internal static class DefaultProfilePatch
 {
     private static ProfileSelection _selection = new();

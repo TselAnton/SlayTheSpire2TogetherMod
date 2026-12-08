@@ -62,7 +62,7 @@ public partial class LabOracle
         await Audit140LocalControls();
         demo.ExitDemo();
         await Capture("140-combat-restored");
-        Log.Info("[DemoLab] PASS 1.4.0: watched native creature HUD, Regent stars, independent pile inspection and return.");
+        Log.Info("[DemoLab] PASS 1.4.1: watched native creature HUD, Regent stars, independent pile inspection and return.");
         if (!demo.EnterDemo(4)) throw new Exception("Fourth player cannot be observed");
         await OrbCmd.Channel<FrostOrb>(new ThrowingPlayerChoiceContext(), Players[3]);
         await OrbCmd.AddSlots(Players[3], 1);
@@ -93,7 +93,7 @@ public partial class LabOracle
         if (sent.Suspended || sent.Cards == null || sent.Cards.Count != ownIds.Count || sent.Cards.Any(c => !ownIds.Contains(c.CardId)))
             throw new Exception("Cross observation published observer hand or suspended own hand");
         demo.ExitDemo();
-        Log.Info("[DemoLab] PASS 1.4.0: fourth-player Defect channel/slots/evoke, non-Necrobinder Osty, cross-observation native hand publication.");
+        Log.Info("[DemoLab] PASS 1.4.1: fourth-player Defect channel/slots/evoke, non-Necrobinder Osty, cross-observation native hand publication.");
         await Audit140Automation();
     }
 
@@ -126,7 +126,7 @@ public partial class LabOracle
         await Capture("140-transition-black");
         if (NGame.Instance.Transition.ZIndex <= DemoTopBar.Current!.ZIndex) throw new Exception("Transition does not cover observer chrome");
         await NGame.Instance.Transition.FadeIn(.25f);
-        Log.Info("[DemoLab] PASS 1.4.0: Escape closes only inspection; independent mouse card selection preserves hand; watched native relic tooltip; transition covers chrome.");
+        Log.Info("[DemoLab] PASS 1.4.1: Escape closes only inspection; independent mouse card selection preserves hand; watched native relic tooltip; transition covers chrome.");
     }
 
     private async Task Audit140AvatarExit()
@@ -139,13 +139,14 @@ public partial class LabOracle
         await ToSignal(GetTree().CreateTimer(.2), SceneTreeTimer.SignalName.Timeout);
         if (RewardDemoController.IsViewing || DemoController.IsViewing) throw new Exception("Avatar click could not exit card-selection observation");
         await Capture("140-avatar-selection-exit");
-        Log.Info("[DemoLab] PASS 1.4.0: actual avatar mouse press/release exits DEMO while native card selector owns modal input.");
+        Log.Info("[DemoLab] PASS 1.4.1: actual avatar mouse press/release exits DEMO while native card selector owns modal input.");
     }
 
     private async Task Audit140Automation()
     {
         var manager = CombatManager.Instance;
-        var ready = (HashSet<Player>)AccessTools.Field(typeof(CombatManager), "_playersReadyToEndTurn").GetValue(manager)!;
+        var turnState = AccessTools.Field(typeof(CombatManager), "_turnState").GetValue(manager)!;
+        var ready = (HashSet<Player>)AccessTools.Property(turnState.GetType(), "PlayersReadyToEndTurn").GetValue(turnState)!;
         var saved = ready.ToArray();
         DemoSettings.AutoObserve = true; DemoSettings.AutoExitTurn = true;
         try
@@ -176,7 +177,7 @@ public partial class LabOracle
             ready.Add(Players[3]);
             await ToSignal(GetTree().CreateTimer(.2), SceneTreeTimer.SignalName.Timeout);
             if (DemoController.IsViewing) throw new Exception("All-ready did not exit");
-            Log.Info("[DemoLab] PASS 1.4.0: four-player automatic 2 -> 3 -> 4 -> exit, including activity handoff and return (native readiness fixture).");
+            Log.Info("[DemoLab] PASS 1.4.1: four-player automatic 2 -> 3 -> 4 -> exit, including activity handoff and return (native readiness fixture).");
         }
         finally
         {

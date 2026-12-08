@@ -86,13 +86,20 @@ internal static partial class DemoUi
         scene.Free();
         return texture;
     }
-    public static TextureRect ControllerHint(Control parent)
+    public static NHotkeyIcon ControllerHint(Control parent)
     {
         // Clone the native glyph control (size, texture filtering and theme), not art.
         var template = PreloadManager.Cache.GetScene("res://scenes/screens/inspect_card_screen.tscn").Instantiate<Control>();
         var source = Descendants<NTickbox>(template).First(t => t.Name == "Upgrade")
-            .GetNode<TextureRect>("%ControllerIcon");
-        var hint = (TextureRect)source.Duplicate(0);
+            .GetNode<NHotkeyIcon>("%HotkeyIcon");
+        var hint = (NHotkeyIcon)source.Duplicate((int)Node.DuplicateFlags.Scripts);
+        // Duplicating a child outside its PackedScene drops its unique-name owner.
+        foreach (var child in Descendants<Node>(hint))
+        {
+            child.Owner = hint;
+            if (child.Name == "ControllerIcon" || child.Name == "KeyboardIcon" || child.Name == "KeyboardLabel")
+                child.UniqueNameInOwner = true;
+        }
         template.Free();
         hint.Name = "DemoControllerHint";
         hint.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -105,13 +112,18 @@ internal static partial class DemoUi
         hint.Hide();
         return hint;
     }
-    public static void UpdateHint(TextureRect hint, string action, bool available)
+    public static void UpdateHint(NHotkeyIcon hint, string action, bool available)
     {
-        hint.Texture = NInputManager.Instance?.GetHotkeyIcon(action);
-        hint.Visible = available && NControllerManager.Instance?.IsUsingController == true && hint.Texture != null;
+        hint.UpdateInput(action);
+        hint.Visible = available && NControllerManager.Instance?.ShouldShowInputGlyphs == true;
         // Eye size stays fixed; only the glyph to its right changes with the native binding.
         var parent = hint.GetParent<Control>();
-        hint.Position = new(parent.Size.X + 6, (parent.Size.Y - hint.Size.Y) / 2);
+        var glyph = hint.GetNode<Control>(NControllerManager.Instance?.InputType == MegaCrit.Sts2.Core.ControllerInput.InputType.KeyboardOnlyMode
+            ? "%KeyboardIcon" : "%ControllerIcon");
+        float scale = Math.Min(1, parent.Size.Y / Math.Max(1, glyph.Size.Y));
+        hint.Scale = Vector2.One * scale;
+        hint.Position = new(parent.Size.X + 6 - glyph.Position.X * scale,
+            (parent.Size.Y - glyph.Size.Y * scale) / 2 - glyph.Position.Y * scale);
     }
     public static IEnumerable<T> Descendants<T>(Node root) where T : Node
     {

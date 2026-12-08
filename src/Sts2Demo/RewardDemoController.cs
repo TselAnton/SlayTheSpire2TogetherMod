@@ -109,7 +109,7 @@ public partial class RewardDemoController : Control
     private ulong _enteredAt;
     private readonly HashSet<StringName> _ownedPresses = [];
     private Control? _returnFocus;
-    private TextureRect _exitHint = null!;
+    private NHotkeyIcon _exitHint = null!;
 
     public static void ContinueAfterCombat(ulong? target) { _continueTarget = target; _continueUntil = Time.GetTicksMsec() + 10000; }
     public static void TrackRewards(NRewardsScreen screen, RewardsSet set) { _localRewardsScreen = screen; _localRewardsSet = set; }
@@ -252,7 +252,8 @@ public partial class RewardDemoController : Control
         catch (Exception e) { Log.Error($"[Friend View] Rewards observer disabled safely: {e}"); Exit(); _failed = true; }
     }
 
-    private bool Connected(ulong id) => _net.NetId == id || RunManager.Instance.RunLobby?.ConnectedPlayerIds.Contains(id) == true;
+    private bool Connected(ulong id) => _net.NetId == id || RunManager.Instance.RunLobby?.PlayerIds.Contains(id) == true;
+    private void ResetPeer(RunLobbyPlayer player) => ResetPeer(player.id);
     private void ResetPeer(ulong id)
     {
         _frames.Remove(id); _presence.Remove(id);
@@ -261,7 +262,7 @@ public partial class RewardDemoController : Control
 
     public void FocusAvatarEye(ulong id)
     {
-        if (NControllerManager.Instance?.IsUsingController != true) return;
+        if (NControllerManager.Instance?.IsUsingDirectionalNavigation != true) return;
         if (DemoSettings.SeparateButton && _eyes.TryGetValue(id, out var eye) && eye.Visible && !eye.Disabled) eye.GrabFocus();
         else
         {
@@ -403,16 +404,16 @@ public partial class RewardDemoController : Control
         var focused = FocusedFriend();
         var target = DemoController.ObservedPlayerId ?? _target;
         foreach (var (id, eye) in _eyes)
-            DemoUi.UpdateHint(eye.GetNode<TextureRect>("DemoControllerHint"),
+            DemoUi.UpdateHint(eye.GetNode<NHotkeyIcon>("DemoControllerHint"),
                 target == id ? MegaInput.cancel : MegaInput.select,
                 eye.IsVisibleInTree() && !eye.Disabled && (target == id || focused == id));
         DemoUi.UpdateHint(_exitHint, MegaInput.cancel, _target != null && _exit.IsVisibleInTree());
-        // The cloned tickbox uses the native accept binding (Y), not select (A).
+        // The cloned tickbox uses the native confirm binding (Y), not select (A).
         // Native NButton also refreshes it on InputRebound / controller changes.
-        if (_upgradeTickbox?.GetNodeOrNull<TextureRect>("%ControllerIcon") is { } upgradeHint)
+        if (_upgradeTickbox?.GetNodeOrNull<NHotkeyIcon>("%HotkeyIcon") is { } upgradeHint)
         {
-            upgradeHint.Texture = NInputManager.Instance?.GetHotkeyIcon(MegaInput.accept);
-            upgradeHint.Visible = _target != null && NControllerManager.Instance?.IsUsingController == true && upgradeHint.Texture != null;
+            upgradeHint.UpdateInput(MegaInput.confirm);
+            upgradeHint.Visible = _target != null && NControllerManager.Instance?.ShouldShowInputGlyphs == true;
         }
     }
 
@@ -457,7 +458,7 @@ public partial class RewardDemoController : Control
         _viewTween = CreateTween(); _viewTween.TweenProperty(_view, "modulate:a", 1f, .2);
         Render(frame.Message, 1, frame.ContentKey);
         RefreshEyes(Time.GetTicksMsec());
-        if (NControllerManager.Instance?.IsUsingController == true)
+        if (NControllerManager.Instance?.IsUsingDirectionalNavigation == true)
         { if (_exit.Visible) _exit.GrabFocus(); else FocusAvatarEye(id); }
         SendPresence(requestSnapshot: true);
         NGame.Instance?.RemoteCursorContainer.ForceUpdateAllCursors();
@@ -485,7 +486,7 @@ public partial class RewardDemoController : Control
         RefreshEyes(Time.GetTicksMsec());
         if (_returnFocus != null && GodotObject.IsInstanceValid(_returnFocus)
             && _returnFocus.IsVisibleInTree() && _returnFocus.FocusMode == FocusModeEnum.All
-            && NControllerManager.Instance?.IsUsingController == true) _returnFocus.GrabFocus();
+            && NControllerManager.Instance?.IsUsingDirectionalNavigation == true) _returnFocus.GrabFocus();
         _returnFocus = null;
         SendPresence();
         NGame.Instance?.RemoteCursorContainer.ForceUpdateAllCursors();
@@ -532,7 +533,8 @@ public partial class RewardDemoController : Control
             }
             return;
         }
-        if (input is InputEventAction logical && MegaInput.AllInputs.Contains(logical.Action.ToString()))
+        if (input is InputEventAction logical && (logical.Action == MegaInput.endTurn
+            || MegaInput.AllInputs.Contains(logical.Action.ToString())))
         {
             if (RouteAction(logical.Action, logical.Pressed, logical.Action)) GetViewport().SetInputAsHandled();
             return;
@@ -546,13 +548,13 @@ public partial class RewardDemoController : Control
         var mapping = (Dictionary<StringName, StringName>)AccessTools.Field(typeof(NInputManager), "_controllerInputMap")
             .GetValue(NInputManager.Instance)!;
         // Choose ONE owner even if an unusual mapping aliases multiple actions.
-        var priority = new[] { MegaInput.cancel, MegaInput.select, MegaInput.accept, MegaInput.left,
+        var priority = new[] { MegaInput.cancel, MegaInput.select, MegaInput.confirm, MegaInput.left,
             MegaInput.right, MegaInput.up, MegaInput.down }.Concat(MegaInput.AllInputs.Select(s => new StringName(s))).Distinct();
         foreach (var action in priority)
         {
             if (!mapping.TryGetValue(action, out var binding)) continue;
             bool pressed = input.IsActionPressed(binding), released = input.IsActionReleased(binding);
-            if (NControllerManager.Instance?.IsUsingController != true && !(released && _ownedPresses.Contains(binding))) continue;
+            if (NControllerManager.Instance?.IsUsingDirectionalNavigation != true && !(released && _ownedPresses.Contains(binding))) continue;
             if ((pressed || released) && RouteAction(action, pressed, binding))
             { GetViewport().SetInputAsHandled(); return; }
         }
@@ -719,7 +721,7 @@ public partial class RewardDemoController : Control
         {
             ProtocolVersion = DemoRewardMessage.Protocol, Sequence = ++_sequence, Location = RunManager.Instance.DebugOnlyGetState()!.RunLocation,
             Cursor = (GetViewport().GetMousePosition() / GetViewport().GetVisibleRect().Size).Clamp(-1, 2),
-            Controller = NControllerManager.Instance?.IsUsingController == true, Entries = [],
+            Controller = NControllerManager.Instance?.IsUsingDirectionalNavigation == true, Entries = [],
             Screen = DemoTopBar.PublicationScreen?.GetType().Name ?? "",
             RoomComplete = LocalRoomComplete(),
             Kind = DemoRewardKind.None, Hovered = -1, Chosen = -1, Cards = [], Labels = [],

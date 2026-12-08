@@ -14,6 +14,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Encounters;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Multiplayer;
 using MegaCrit.Sts2.Core.Multiplayer.Quality;
 using MegaCrit.Sts2.Core.Multiplayer.Serialization;
 using MegaCrit.Sts2.Core.Nodes;
@@ -48,6 +49,7 @@ internal sealed class LabControllerStrategy(ControllerConfig config) : IControll
     public bool ShouldAllowControllerRebinding => true;
     public Task Init() => Task.CompletedTask;
     public void ProcessInput() { }
+    public Vector2 GetLeftAnalogStickDirection() => Vector2.Zero;
     public Texture2D? GetHotkeyIcon(string hotkey) => config.GetButtonIcon(hotkey);
     public string GetControllerName() => "Isolated controller fixture";
 }
@@ -80,6 +82,18 @@ static class StartLab
     {
         try
         {
+            // The main menu now appears before common/VFX background preloads finish.
+            // Let startup enqueue those sessions before the lab replaces the scene
+            // or exits; racing that lifecycle can invalidate native loader task IDs.
+            var tree = NGame.Instance!.GetTree();
+            await NGame.Instance.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            await NGame.Instance.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            ulong preloadDeadline = Time.GetTicksMsec() + 30000;
+            while (NAssetLoader.Instance.IsProcessing())
+            {
+                if (Time.GetTicksMsec() > preloadDeadline) throw new TimeoutException("Startup asset loader did not finish");
+                await NGame.Instance.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            }
             if (CommandLineHelper.GetValue("demo-startup") == "on")
             { Log.Info("[DemoLab] STARTUP PASS: reached native main menu."); NGame.Instance!.GetTree().Quit(); return; }
             DemoSettings.SeparateButton = true; DemoSettings.AllActivities = true;
@@ -335,11 +349,11 @@ public partial class LabOracle : Node
                 Log.Info("[DemoLab] PASS: native upgrade checkbox previews all detached cards without changing deck.");
             else Log.Error("[DemoLab] FAIL: upgrade checkbox changed live models or omitted a card.");
             tick.GrabFocus();
-            RewardDemoController.Current!._Input(new InputEventAction { Action = "ui_accept", Pressed = true });
+            RewardDemoController.Current!._Input(new InputEventAction { Action = "ui_confirm", Pressed = true });
             bool controllerUpgrade = tick.IsTicked;
-            RewardDemoController.Current._Input(new InputEventAction { Action = "ui_accept", Pressed = false });
-            RewardDemoController.Current._Input(new InputEventAction { Action = "ui_accept", Pressed = true });
-            RewardDemoController.Current._Input(new InputEventAction { Action = "ui_accept", Pressed = false });
+            RewardDemoController.Current._Input(new InputEventAction { Action = "ui_confirm", Pressed = false });
+            RewardDemoController.Current._Input(new InputEventAction { Action = "ui_confirm", Pressed = true });
+            RewardDemoController.Current._Input(new InputEventAction { Action = "ui_confirm", Pressed = false });
             RewardDemoController.Current._Input(new InputEventAction { Action = "ui_right", Pressed = true });
             RewardDemoController.Current._Input(new InputEventAction { Action = "ui_right", Pressed = false });
             bool exitFocus = GetViewport().GuiGetFocusOwner() is TextureButton;
@@ -476,8 +490,8 @@ public partial class LabOracle : Node
         var manager = NControllerManager.Instance!;
         var strategyField = AccessTools.Field(typeof(NControllerManager), "_inputStrategy");
         var originalStrategy = strategyField.GetValue(manager);
-        var modeProperty = AccessTools.Property(typeof(NControllerManager), "IsUsingController");
-        bool originalMode = manager.IsUsingController;
+        var modeProperty = AccessTools.Property(typeof(NControllerManager), "InputType");
+        var originalMode = manager.InputType;
         var mapping = (Dictionary<StringName, StringName>)AccessTools.Field(typeof(NInputManager), "_controllerInputMap").GetValue(NInputManager.Instance)!;
         var originalMapping = new Dictionary<StringName, StringName>(mapping);
         try
@@ -492,7 +506,7 @@ public partial class LabOracle : Node
                 Log.Info("[DemoLab] PASS: no watchers means no hand/scene payload or serialized reward options.");
             else Log.Error("[DemoLab] FAIL: heavyweight metadata published without watchers.");
             strategyField.SetValue(manager, new LabControllerStrategy(new XboxOneConfig()));
-            modeProperty.SetValue(manager, true); // No OS mouse warp or hardware takeover.
+            modeProperty.SetValue(manager, MegaCrit.Sts2.Core.ControllerInput.InputType.Controller); // No OS mouse warp or hardware takeover.
             mapping.Clear(); foreach (var item in new XboxOneConfig().DefaultControllerInputMap) mapping.Add(item.Key, item.Value);
             var originalHandPosition = NCombatRoom.Instance!.Ui.Hand.Position;
             NCombatRoom.Instance.Ui.Hand.Position = new(123, 77);
@@ -501,11 +515,11 @@ public partial class LabOracle : Node
             eye.GrabFocus();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // UI _Process runs after the frame signal.
-            var hint = eye.GetNode<TextureRect>("DemoControllerHint");
+            var hint = eye.GetNode<NHotkeyIcon>("DemoControllerHint").GetNode<TextureRect>("%ControllerIcon");
             ControllerCheck(hint.IsVisibleInTree() && hint.Texture == NInputManager.Instance!.GetHotkeyIcon(MegaInput.select)
                 && hint.GetGlobalRect().Position.X > eye.GetGlobalRect().End.X, "native A glyph RIGHT OF focused friend's eye");
             if (!hint.IsVisibleInTree() || hint.GetGlobalRect().Position.X <= eye.GetGlobalRect().End.X)
-                Log.Info($"[DemoLab] controller glyph diagnostic: visible={hint.IsVisibleInTree()} mode={manager.IsUsingController} size={hint.Size} scale={hint.Scale} rect={hint.GetGlobalRect()} eye={eye.GetGlobalRect()}.");
+                Log.Info($"[DemoLab] controller glyph diagnostic: visible={hint.IsVisibleInTree()} mode={manager.InputType} size={hint.Size} scale={hint.Scale} rect={hint.GetGlobalRect()} eye={eye.GetGlobalRect()}.");
             int leaked = 0; friend.Hitbox.GuiInput += e => { if (e.IsAction(MegaInput.select)) leaked++; };
             await ControllerTap(Controller.faceButtonSouth);
             ControllerCheck(DemoController.ObservedPlayerId == 2 && leaked == 0, "physical A enters once; native hitbox release not triggered");
@@ -516,8 +530,8 @@ public partial class LabOracle : Node
             int nativeConfirm = 0;
             Action confirmPress = () => nativeConfirm++;
             Action confirmRelease = () => nativeConfirm++;
-            NHotkeyManager.Instance!.PushHotkeyPressedBinding(MegaInput.accept, confirmPress);
-            NHotkeyManager.Instance.PushHotkeyReleasedBinding(MegaInput.accept, confirmRelease);
+            NHotkeyManager.Instance!.PushHotkeyPressedBinding(MegaInput.endTurn, confirmPress);
+            NHotkeyManager.Instance.PushHotkeyReleasedBinding(MegaInput.endTurn, confirmRelease);
             try
             {
                 await ControllerTap(Controller.faceButtonNorth);
@@ -528,8 +542,8 @@ public partial class LabOracle : Node
             }
             finally
             {
-                NHotkeyManager.Instance.RemoveHotkeyPressedBinding(MegaInput.accept, confirmPress);
-                NHotkeyManager.Instance.RemoveHotkeyReleasedBinding(MegaInput.accept, confirmRelease);
+                NHotkeyManager.Instance.RemoveHotkeyPressedBinding(MegaInput.endTurn, confirmPress);
+                NHotkeyManager.Instance.RemoveHotkeyReleasedBinding(MegaInput.endTurn, confirmRelease);
             }
             await ControllerTap(Controller.faceButtonEast);
             ControllerCheck(!DemoController.IsViewing && NCombatRoom.Instance.Ui.Hand.Visible, "physical B exits and restores native hand");
@@ -588,15 +602,15 @@ public partial class LabOracle : Node
         var manager = NControllerManager.Instance!;
         var strategyField = AccessTools.Field(typeof(NControllerManager), "_inputStrategy");
         var originalStrategy = strategyField.GetValue(manager);
-        var modeProperty = AccessTools.Property(typeof(NControllerManager), "IsUsingController");
-        bool originalMode = manager.IsUsingController;
+        var modeProperty = AccessTools.Property(typeof(NControllerManager), "InputType");
+        var originalMode = manager.InputType;
         var mapping = (Dictionary<StringName, StringName>)AccessTools.Field(typeof(NInputManager), "_controllerInputMap").GetValue(NInputManager.Instance)!;
         var originalMapping = new Dictionary<StringName, StringName>(mapping);
         var originalMappingType = SaveManager.Instance.SettingsSave.ControllerMappingType;
         try
         {
             await ToSignal(GetTree().CreateTimer(.5), SceneTreeTimer.SignalName.Timeout); // Finish mouse hitbox oracle first.
-            strategyField.SetValue(manager, new LabControllerStrategy(new XboxOneConfig())); modeProperty.SetValue(manager, true);
+            strategyField.SetValue(manager, new LabControllerStrategy(new XboxOneConfig())); modeProperty.SetValue(manager, MegaCrit.Sts2.Core.ControllerInput.InputType.Controller);
             mapping.Clear(); foreach (var item in new XboxOneConfig().DefaultControllerInputMap) mapping.Add(item.Key, item.Value);
             var controller = RewardDemoController.Current!;
             var tick = Descendants<NTickbox>(controller.GetNode("ReadOnlyRewards")).Single();
@@ -606,18 +620,18 @@ public partial class LabOracle : Node
             await ControllerTap(Controller.faceButtonNorth);
             ControllerCheck(tick.IsTicked != before && RewardDemoController.IsViewing, "Y toggles reward upgrades regardless of focus, not exit");
             ControllerCheck(Descendants<NCard>(controller.GetNode("ReadOnlyRewards")).All(c => c.Model!.IsUpgraded || !c.Model.IsUpgradable), "Y upgrades ALL detached reward cards");
-            var glyph = tick.GetNode<TextureRect>("%ControllerIcon");
-            ControllerCheck(glyph.IsVisibleInTree() && glyph.Texture == NInputManager.Instance!.GetHotkeyIcon(MegaInput.accept), "upgrade checkbox shows native Y icon");
+            var glyph = tick.GetNode<NHotkeyIcon>("%HotkeyIcon").GetNode<TextureRect>("%ControllerIcon");
+            ControllerCheck(glyph.IsVisibleInTree() && glyph.Texture == NInputManager.Instance!.GetHotkeyIcon(MegaInput.confirm), "upgrade checkbox shows native Y icon");
             strategyField.SetValue(manager, new LabControllerStrategy(new Ps4Config()));
             // Prevent the native type-change handler from persisting lab settings.
             SaveManager.Instance.SettingsSave.ControllerMappingType = ControllerMappingType.Playstation;
             manager.EmitSignal(NControllerManager.SignalName.ControllerTypeChanged);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            ControllerCheck(glyph.Texture == NInputManager.Instance!.GetHotkeyIcon(MegaInput.accept), "switching controller type updates native glyphs");
-            mapping[MegaInput.accept] = Controller.faceButtonWest; mapping[MegaInput.topPanel] = Controller.faceButtonNorth;
+            ControllerCheck(glyph.Texture == NInputManager.Instance!.GetHotkeyIcon(MegaInput.confirm), "switching controller type updates native glyphs");
+            mapping[MegaInput.confirm] = Controller.faceButtonWest; mapping[MegaInput.topPanel] = Controller.faceButtonNorth;
             NInputManager.Instance!.EmitSignal(NInputManager.SignalName.InputRebound);
             await ControllerTap(Controller.faceButtonWest);
-            ControllerCheck(tick.IsTicked == before && glyph.Texture == NInputManager.Instance.GetHotkeyIcon(MegaInput.accept), "rebound upgrade hotkey toggles once and changes glyph");
+            ControllerCheck(tick.IsTicked == before && glyph.Texture == NInputManager.Instance.GetHotkeyIcon(MegaInput.confirm), "rebound upgrade hotkey toggles once and changes glyph");
             await ControllerTap(Controller.faceButtonEast);
             ControllerCheck(!RewardDemoController.IsViewing && _localChoice!.IsInsideTree(), "B exits without selecting or skipping local rewards");
             // Entry is reachable via the ORIGINAL player-list hitbox, not only the detached eye.
@@ -670,11 +684,11 @@ public partial class LabOracle : Node
         {
             Log.Info("[DemoLab] PASS: dead local player re-entered demo of living friend; hand remains visible.");
             var manager = NControllerManager.Instance!;
-            var modeProperty = AccessTools.Property(typeof(NControllerManager), "IsUsingController");
-            bool originalMode = manager.IsUsingController;
+            var modeProperty = AccessTools.Property(typeof(NControllerManager), "InputType");
+            var originalMode = manager.InputType;
             try
             {
-                modeProperty.SetValue(manager, true);
+                modeProperty.SetValue(manager, MegaCrit.Sts2.Core.ControllerInput.InputType.Controller);
                 await ControllerTap(Controller.faceButtonEast);
                 RewardDemoController.Current!.GetNode<TextureButton>("AvatarDemoEye_2").GrabFocus();
                 await ControllerTap(Controller.faceButtonSouth);
@@ -690,7 +704,7 @@ public partial class LabOracle : Node
     {
         if (CommandLineHelper.GetValue("demo-stress") == "on") return; // Preserve the full-run visual evidence.
         await ToSignal(GetTree().CreateTimer(.5), SceneTreeTimer.SignalName.Timeout);
-        string directory = Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath())!, "..", "validation-1.4.0");
+        string directory = Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath())!, "..", "validation-1.4.1");
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, $"lab-{name}.png");
         GetViewport().GetTexture().GetImage().SavePng(path);
@@ -874,6 +888,11 @@ public partial class LabOracle : Node
             await AuditShopUpdates();
             await RunManager.Instance.EnterRoomDebug(RoomType.RestSite, showTransition: false);
             await AuditActivity("rest-site");
+            // v0.111.1 waits for every peer's rest-site completion before leaving.
+            // Synthetic peers must send the same native skip event as real clients.
+            foreach (var peer in Players.Skip(1))
+                Net.Inject(new MegaCrit.Sts2.Core.Multiplayer.Messages.Game.Sync.RestSiteSkippedMessage
+                    { Location = RunManager.Instance.DebugOnlyGetState()!.RunLocation }, peer.NetId);
             await RunManager.Instance.EnterRoomDebug(RoomType.Treasure, showTransition: false);
             await Capture("treasure-disabled");
             if (RewardDemoController.Current!.CanObserve(2)) throw new Exception("Treasure entry is observable");
@@ -890,7 +909,7 @@ public partial class LabOracle : Node
             await RunManager.Instance.EnterRoomDebug(RoomType.Event, model: ModelDb.Event<MegaCrit.Sts2.Core.Models.Events.Neow>(), showTransition: false);
             await AuditActivity("ancient-event");
             await Audit140Enemies();
-            Log.Info("[DemoLab] 1.4.0 LAB FINISHED.");
+            Log.Info("[DemoLab] 1.4.1 LAB FINISHED.");
         }
         catch (Exception e) { Log.Error("[DemoLab] ACTIVITIES FAILED: " + e); }
     }
@@ -948,6 +967,7 @@ public class LabNetService : INetGameService
     public readonly List<DemoHandMessage> PublishedHands = [];
     private readonly Dictionary<Type, List<Delegate>> _handlers = [];
     public ulong NetId => 1;
+    public PeerVersionInfo LocalVersion => new();
     public bool IsConnected => true;
     public bool IsGameLoading { get; private set; }
     public NetGameType Type => NetGameType.Host;

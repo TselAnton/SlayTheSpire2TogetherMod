@@ -74,7 +74,7 @@ public partial class LabOracle
             throw new Exception("Target-specific Radiate preview differs from native oracle");
         await Capture("140-radiate-target-preview");
         DemoController.Current.ExitDemo();
-        Log.Info("[DemoLab] PASS 1.4.0: Infested Prism per-player damage and restore; Radiate target-specific preview matches native calculation.");
+        Log.Info("[DemoLab] PASS 1.4.1: Infested Prism per-player damage and restore; Radiate target-specific preview matches native calculation.");
         await FinishForRewards();
         await RunManager.Instance.EnterRoomDebug(RoomType.Monster, MapPointType.Unassigned, ModelDb.Encounter<ThievingHopperWeak>().ToMutable());
         await ToSignal(GetTree().CreateTimer(3), SceneTreeTimer.SignalName.Timeout);
@@ -87,6 +87,6 @@ public partial class LabOracle
         if (visible.Count != 1 || visible[0].Model!.Owner != Players[1]) throw new Exception("Hopper stolen card owner mismatch");
         await Capture("140-hopper");
         DemoController.Current.ExitDemo();
-        Log.Info("[DemoLab] PASS 1.4.0: native Thieving Hopper steals distinct cards; DEMO displays watched owner's card.");
+        Log.Info("[DemoLab] PASS 1.4.1: native Thieving Hopper steals distinct cards; DEMO displays watched owner's card.");
     }
 }

@@ -19,6 +19,7 @@ public partial class LabOracle
 {
     private async Task AuditPatchCombat()
     {
+        await Audit141Compatibility();
         var controller = DemoController.Current!;
         controller.ExitDemo();
         var state = Players[1].PlayerCombatState!;
@@ -90,7 +91,7 @@ public partial class LabOracle
             if (RewardDemoController.IsViewing || RewardDemoController.Current.CanObserve(2)) throw new Exception("Complete room did not exit/disable observation");
             DemoSettings.AutoExitRoom = false;
             if (!RewardDemoController.Current.Enter(2)) throw new Exception("Room completion preference cannot be disabled");
-            Log.Info("[DemoLab] PASS 1.4.0: native reward completion is published; automatic room exit and opt-out.");
+            Log.Info("[DemoLab] PASS 1.4.1: native reward completion is published; automatic room exit and opt-out.");
             DemoSettings.AllActivities = true;
             frame.Kind = DemoRewardKind.Map; frame.Screen = "NMapScreen"; frame.Sequence = ++_sequence;
             Net.Inject(frame, 2);

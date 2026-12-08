@@ -293,7 +293,8 @@ public partial class DemoVisualProjection : Control
                 if (visual.Animation != "" && binding.HasAnimation(visual.Animation))
                 {
                     var playback = visual.SpinePlayback;
-                    var entry = state.SetAnimation(visual.Animation, playback.Length != 3 || playback[0] != 0);
+                    state.SetAnimation(visual.Animation, playback.Length != 3 || playback[0] != 0);
+                    using var entry = state.GetCurrent(0);
                     if (entry != null && playback.Length == 3)
                     { entry.SetTimeScale(Math.Clamp(playback[1], 0, 4)); entry.SetTrackTime(playback[2]); }
                 }
@@ -507,8 +508,9 @@ public partial class DemoVisualProjection : Control
                 asset = (node.Get("skeleton_data_res").AsGodotObject() as Resource)?.ResourcePath ?? "";
                 var state = new MegaSprite(node).TryGetAnimationState();
                 // Native get_current can return an Object variant containing null.
-                var track = state == null ? null : SpineCall(state.BoundObject, "get_current", 0).AsGodotObject();
-                animation = track == null ? "" : new MegaTrackEntry(track).GetAnimationName();
+                using var entry = state?.GetCurrent(0);
+                var track = entry?.BoundObject;
+                animation = entry?.GetAnimationName() ?? "";
                 if (track != null)
                 {
                     bool loop = !track.HasMethod("get_loop") || SpineCall(track, "get_loop").AsBool();
@@ -517,8 +519,7 @@ public partial class DemoVisualProjection : Control
                         speed *= SpineCall(state.BoundObject, "get_time_scale").AsSingle();
                     // Frozen/native one-shot poses must not turn into endlessly looping animations.
                     // Idle loops advance locally and do not create clock-only network updates.
-                    var entry = new MegaTrackEntry(track);
-                    float time = !loop || speed == 0 ? Math.Min(entry.GetTrackTime(), entry.GetAnimationEnd()) : 0;
+                    float time = !loop || speed == 0 ? Math.Min(entry!.GetTrackTime(), entry.GetAnimationEnd()) : 0;
                     spinePlayback = [loop ? 1 : 0, Math.Clamp(speed, 0, 4), Math.Clamp(MathF.Round(time * 10) / 10, 0, 3600)];
                 }
                 if (!DemoVisualCodec.SafeAsset(asset) || asset == "") continue;

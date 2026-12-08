@@ -10,12 +10,12 @@ internal static class DemoInputPolicy
     {
         bool viewing = combatView || rewardView;
         if (viewing && action == "ui_cancel") return DemoInputAction.Exit;
-        // Native select is A (focused controls); native accept is Y (global confirm).
+        // Native select activates focused controls; confirm previews upgrades.
         if (action == "ui_select" && friendFocused) return DemoInputAction.ToggleFriend;
-        if (rewardView && action == "ui_accept" && upgradesAvailable) return DemoInputAction.Upgrades;
+        if (rewardView && action == "ui_confirm" && upgradesAvailable) return DemoInputAction.Upgrades;
         if (viewing && action is "ui_left" or "ui_right" or "ui_up" or "ui_down") return DemoInputAction.Navigate;
         if (rewardView || combatView && action == "ui_select") return DemoInputAction.Block;
-        // In combat ui_accept still belongs to the LOCAL End Turn button.
+        // Combat confirm and ui_end_turn remain owned by the local native UI.
         return DemoInputAction.None;
     }
 }

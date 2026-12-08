@@ -2,22 +2,23 @@ using System.Reflection;
 using System.Reflection.Emit;
 using Godot;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Debug;
 
 namespace Sts2Demo.Core;
 
-// v0.107.1 closes Sentry from an async startup continuation in process_frame.
+// The game closes Sentry from an async startup continuation in process_frame.
 // Native close() releases SentryGodotLogger while Godot is still iterating a
 // copy of that signal's callbacks. Even Callable.IsValid then dereferences the
 // freed logger. Keep the game's reporting policy and managed shutdown intact;
 // only move native destruction past the current signal emission.
-[HarmonyPatch(typeof(SentryService), nameof(SentryService.Shutdown))]
+// v0.111.1 moved native teardown from SentryService to Sentry.Godot's bridge.
+[HarmonyPatch]
 internal static class SentryShutdownGuard
 {
-    private static readonly MethodInfo NativeCall = AccessTools.Method(typeof(GodotObject),
-        nameof(GodotObject.Call), [typeof(StringName), typeof(Variant[])]);
+    private static readonly MethodInfo NativeCall = AccessTools.Method("Sentry.Godot.Interop.NativeBridge:CloseNativeSdk");
     private static readonly MethodInfo DeferredCall = AccessTools.Method(typeof(SentryShutdownGuard),
         nameof(DeferNativeShutdown));
+
+    static MethodBase TargetMethod() => AccessTools.Method("Sentry.Godot.SentrySdk:Close");
 
     static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
@@ -25,7 +26,7 @@ internal static class SentryShutdownGuard
         {
             if (instruction.Calls(NativeCall))
             {
-                // Preserve labels/exception blocks and the Variant return stack slot.
+                // Both calls are void and parameterless. Preserve labels/exception blocks.
                 instruction.opcode = OpCodes.Call;
                 instruction.operand = DeferredCall;
             }
@@ -33,13 +34,10 @@ internal static class SentryShutdownGuard
         }
     }
 
-    internal static Variant DeferNativeShutdown(GodotObject target, StringName method, params Variant[] args)
+    internal static void DeferNativeShutdown()
     {
-        if (method == "shutdown" && Engine.GetMainLoop() is SceneTree)
-        {
-            target.CallDeferred(method, args);
-            return default;
-        }
-        return target.Call(method, args);
+        if (Engine.GetMainLoop() is SceneTree)
+            Callable.From(() => { NativeCall.Invoke(null, null); }).CallDeferred();
+        else NativeCall.Invoke(null, null);
     }
 }

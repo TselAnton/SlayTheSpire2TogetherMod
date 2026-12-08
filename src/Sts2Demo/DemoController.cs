@@ -187,7 +187,8 @@ public partial class DemoController : Control
     }
 
     private Player? Target => _session.Target is ulong id ? RunManager.Instance.DebugOnlyGetState()?.GetPlayer(id) : null;
-    private bool IsConnected(ulong id) => _net?.NetId == id || RunManager.Instance.RunLobby?.ConnectedPlayerIds.Contains(id) == true;
+    private bool IsConnected(ulong id) => _net?.NetId == id || RunManager.Instance.RunLobby?.PlayerIds.Contains(id) == true;
+    private void ResetPeer(RunLobbyPlayer player) => ResetPeer(player.id);
     private void ResetPeer(ulong id)
     {
         _frames.Remove(id); _presence.Remove(id);
@@ -482,7 +483,7 @@ public partial class DemoController : Control
             if (DemoSettings.AutoExitTurn && turnEnded)
             { ExitDemo(); RewardDemoController.Current?.Exit(); return; }
             if (!_autoFollowing || !DemoSettings.AutoObserve || next == null) return;
-            var current = Target ?? players.FirstOrDefault(p => p.NetId == RewardDemoController.ObservedPlayerId);
+            var current = Target ?? players?.FirstOrDefault(p => p.NetId == RewardDemoController.ObservedPlayerId);
             if (current != null && !manager.IsPlayerReadyToEndTurn(current) && current.Creature.IsAlive) return;
             if (RewardDemoController.Current?.CanObserve(next.NetId) == true) EnterDemo(next.NetId);
         }

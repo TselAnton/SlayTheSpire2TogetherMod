@@ -18,5 +18,7 @@
     <Compile Include="../../src/Sts2Demo/Core/DemoArrowLayout.cs" Link="DemoArrowLayout.cs" />
     <Reference Include="sts2"><HintPath>$(GameDir)/data_sts2_windows_x86_64/sts2.dll</HintPath></Reference>
     <Reference Include="GodotSharp"><HintPath>$(GameDir)/data_sts2_windows_x86_64/GodotSharp.dll</HintPath></Reference>
+    <Reference Include="Sentry.Godot"><HintPath>$(GameDir)/data_sts2_windows_x86_64/Sentry.Godot.dll</HintPath></Reference>
+    <Reference Include="Sentry"><HintPath>$(GameDir)/data_sts2_windows_x86_64/Sentry.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

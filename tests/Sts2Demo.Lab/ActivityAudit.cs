@@ -190,7 +190,7 @@ public partial class LabOracle
             await ToSignal(GetTree().CreateTimer(.2), SceneTreeTimer.SignalName.Timeout);
             if (RewardDemoController.IsViewing || controller.CanObserve(2)) throw new Exception("Unknown screen remained observable");
             Log.Info("[DemoLab] PASS: local native map and unknown remote screen closes observation.");
-            DemoSettings.AllActivities = false; // Legacy key cannot restrict 1.4.0.
+            DemoSettings.AllActivities = false; // Legacy key cannot restrict 1.4.1.
             Frame(2, DemoRewardKind.Activity, screen);
             if (!controller.Enter(2)) throw new Exception("Removed battle-only setting still restricts activities");
             Log.Info("[DemoLab] PASS: removed availability preference cannot restrict supported activities.");
