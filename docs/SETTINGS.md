@@ -4,7 +4,7 @@ Finished your turn and wondering what your friend is planning? Friend View lets 
 
 Click the eye beside a friend to start watching. Click it again, click the watched friend's avatar, or press Esc / controller Cancel to return. If you open a deck or pile, Back closes that window first. Opening settings keeps your view in place.
 
-Open **Settings → Friend View**. All five options default to **On** for a new installation. Existing saved choices are preserved. The mod includes English and Russian labels and native tooltips.
+Open **Settings → Friend View**. All six options default to **On** for a new installation. Existing saved choices are preserved. The mod includes English and Russian labels and native tooltips.
 
 ![Default settings](images/settings/00-defaults.png)
 
@@ -26,6 +26,12 @@ On: after you end your turn, start watching the first friend who is still playin
 
 ![Auto Watch After My Turn and tooltip](images/settings/03-auto-watch.png)
 
+## Exit on Undo End Turn
+
+When you undo ending your turn, Friend View returns to your hand. This works whether you started watching manually or automatically. Turn this option off to keep watching. A friend's undo never closes your view. The option defaults to **On** even when upgrading from a version that lacks the `auto_exit_on_undo` setting.
+
+![Exit on Undo End Turn and tooltip](images/settings/06-exit-undo.png)
+
 ## Exit When Room Is Complete
 
 On: return to your own screen as soon as the watched friend can press Continue to leave the room. Off: keep watching until you leave the view or the game changes to a screen that cannot be watched.
@@ -40,6 +46,6 @@ On: see which cards your friend hovers over, selects and aims at a target. Off: 
 
 ## Availability
 
-Everyone in the lobby needs the same game and Friend View version. Subscribe and enable the mod in the game's built-in mod menu; avoid installing a second manual copy. Tested with game v0.107.1. Treasure rooms and unsupported screens temporarily disable viewing. The map remains your shared map. The decorative merchant hand is hidden while watching.
+Everyone in the lobby needs the same game and Friend View version. Subscribe and enable the mod in the game's built-in mod menu; avoid installing a second manual copy. Tested with game v0.111.1. Treasure rooms and unsupported screens temporarily disable viewing. The map remains your shared map. The decorative merchant hand is hidden while watching.
 
 Own code: MIT. Developed with OpenAI Codex, using Universal Modder, ILSpy and Harmony. Game art belongs to Mega Crit; the mod loads it from your installation. Workshop screenshots captured in game.

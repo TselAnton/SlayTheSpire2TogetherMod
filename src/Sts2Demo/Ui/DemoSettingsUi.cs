@@ -72,6 +72,7 @@ internal static class DemoSettingsUi
             DemoSettings.SeparateButton, value => DemoSettings.SeparateButton = value);
         Row("AutoExitTurn", "FRIEND_VIEW_EXIT_TURN", DemoSettings.AutoExitTurn, value => DemoSettings.AutoExitTurn = value);
         Row("AutoObserve", "FRIEND_VIEW_AUTO", DemoSettings.AutoObserve, value => DemoSettings.AutoObserve = value);
+        Row("AutoExitOnUndo", "FRIEND_VIEW_EXIT_UNDO", DemoSettings.AutoExitOnUndo, value => DemoSettings.AutoExitOnUndo = value);
         Row("AutoExitRoom", "FRIEND_VIEW_EXIT_ROOM", DemoSettings.AutoExitRoom, value => DemoSettings.AutoExitRoom = value);
         Row("FollowCombat", "FRIEND_VIEW_FOLLOW", DemoSettings.FollowCombat, value => DemoSettings.FollowCombat = value);
         original.GetParent().AddChild(panel);
@@ -114,6 +115,10 @@ internal static class DemoSettingsUi
             ["FRIEND_VIEW_EXIT_TURN_DESCRIPTION"] = russian ? "Закрывать наблюдение, когда все игроки завершили ход." : "Return to your own view when every player has ended their turn.",
             ["FRIEND_VIEW_AUTO"] = russian ? "Наблюдать после своего хода" : "Auto Watch After My Turn",
             ["FRIEND_VIEW_AUTO_DESCRIPTION"] = russian ? "После завершения своего хода наблюдать первого ещё играющего друга, затем переключаться к следующему. Ручной выход приостанавливает автоматический просмотр до следующего хода." : "After ending your turn, watch the first friend still playing, then follow the next. Leaving manually pauses automatic viewing until the next turn.",
+            ["FRIEND_VIEW_EXIT_UNDO"] = russian ? "Выход при отмене конца хода" : "Exit on Undo End Turn",
+            ["FRIEND_VIEW_EXIT_UNDO_DESCRIPTION"] = russian
+                ? "Возвращаться к своим картам, когда вы отменяете завершение хода. Работает и при ручном, и при автоматическом просмотре."
+                : "Return to your hand when you undo ending your turn. This works whether you started watching manually or automatically.",
             ["FRIEND_VIEW_EXIT_ROOM"] = russian ? "Выход по завершении комнаты" : "Exit When Room Is Complete",
             ["FRIEND_VIEW_EXIT_ROOM_DESCRIPTION"] = russian ? "Возвращаться к своему экрану, когда другу доступна кнопка Продолжить." : "Return to your screen when the watched player can proceed from the room.",
             ["FRIEND_VIEW_FOLLOW"] = russian ? "Следовать выбору карт друга" : "Follow Combat Interactions",

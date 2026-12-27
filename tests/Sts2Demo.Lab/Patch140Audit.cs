@@ -156,12 +156,38 @@ public partial class LabOracle
             ready.Add(Players[0]);
             await ToSignal(GetTree().CreateTimer(.2), SceneTreeTimer.SignalName.Timeout);
             if (DemoController.ObservedPlayerId != 2) throw new Exception("Auto start failed");
+            ready.Add(Players[2]);
+            manager.UndoReadyToEndTurn(Players[2]);
+            await ToSignal(GetTree().CreateTimer(.2), SceneTreeTimer.SignalName.Timeout);
+            if (DemoController.ObservedPlayerId != 2) throw new Exception("Remote undo interrupted observation");
+            DemoSettings.AutoExitOnUndo = false;
+            manager.UndoReadyToEndTurn(Players[0]);
+            await ToSignal(GetTree().CreateTimer(.2), SceneTreeTimer.SignalName.Timeout);
+            if (DemoController.ObservedPlayerId != 2) throw new Exception("Undo exited with auto-exit disabled");
+            DemoSettings.AutoExitOnUndo = true;
+            ready.Add(Players[0]);
+            await ToSignal(GetTree().CreateTimer(.2), SceneTreeTimer.SignalName.Timeout);
+            manager.UndoReadyToEndTurn(Players[0]);
+            await ToSignal(GetTree().CreateTimer(.3), SceneTreeTimer.SignalName.Timeout);
+            if (DemoController.IsViewing || RewardDemoController.IsViewing || !NCombatRoom.Instance!.Ui.Hand.Visible)
+                throw new Exception("Local undo did not restore the hand after automatic observation");
+            ready.Add(Players[0]);
+            await ToSignal(GetTree().CreateTimer(.2), SceneTreeTimer.SignalName.Timeout);
+            if (DemoController.ObservedPlayerId != 2) throw new Exception("Auto start after undo failed");
+            Log.Info("[DemoLab] PASS: local undo exits auto watch, remote and disabled undo preserve it, ending again resumes it.");
             var selection = new DemoRewardMessage { ProtocolVersion = DemoRewardMessage.Protocol, Sequence = ++_sequence,
                 Location = RunManager.Instance.DebugOnlyGetState()!.RunLocation, Kind = DemoRewardKind.Activity,
                 Screen = "NSimpleCardSelectScreen", Cards = [], Labels = [] };
             Net.Inject(selection, 2);
             await ToSignal(GetTree().CreateTimer(.3), SceneTreeTimer.SignalName.Timeout);
             if (RewardDemoController.ObservedPlayerId != 2 || DemoController.IsViewing) throw new Exception("Automatic selection handoff failed");
+            manager.UndoReadyToEndTurn(Players[0]);
+            await ToSignal(GetTree().CreateTimer(.3), SceneTreeTimer.SignalName.Timeout);
+            if (DemoController.IsViewing || RewardDemoController.IsViewing) throw new Exception("Local undo left card selection open");
+            ready.Add(Players[0]);
+            await ToSignal(GetTree().CreateTimer(.3), SceneTreeTimer.SignalName.Timeout);
+            if (RewardDemoController.ObservedPlayerId != 2) throw new Exception("Selection did not resume after ending again");
+            Log.Info("[DemoLab] PASS: local undo exits a friend's card selection.");
             selection.Kind = DemoRewardKind.None; selection.Screen = "NCombatRoom"; selection.Sequence = ++_sequence; Net.Inject(selection, 2);
             await ToSignal(GetTree().CreateTimer(.3), SceneTreeTimer.SignalName.Timeout);
             if (DemoController.ObservedPlayerId != 2) throw new Exception("Automatic handoff return failed");
@@ -182,6 +208,7 @@ public partial class LabOracle
         finally
         {
             ready.Clear(); foreach (var p in saved) ready.Add(p);
+            DemoSettings.AutoExitOnUndo = true;
             DemoSettings.AutoObserve = false; DemoSettings.AutoExitTurn = false;
             Net.Inject(new DemoRewardMessage { ProtocolVersion = DemoRewardMessage.Protocol, Sequence = ++_sequence,
                 Location = RunManager.Instance.DebugOnlyGetState()!.RunLocation, Kind = DemoRewardKind.None,

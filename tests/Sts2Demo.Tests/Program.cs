@@ -286,4 +286,4 @@ Console.WriteLine($"PASS: {assertions} final 1.3.1 protocol assertions.");
 var completedRoom = Roundtrip(new DemoRewardMessage { ProtocolVersion = DemoRewardMessage.Protocol, RoomComplete = true, Cards = [], Labels = [] });
 Check(completedRoom.RoomComplete, "Room completion wire roundtrip");
 
-Console.WriteLine($"PASS: {assertions} final 1.4.1 protocol assertions.");
+Console.WriteLine($"PASS: {assertions} final 1.4.2 protocol assertions.");

@@ -1,3 +1,7 @@
+# 1.4.2
+
+- Return to your hand when you undo ending your turn during manual or automatic observation. Disable **Exit on Undo End Turn** in Friend View settings to keep watching.
+
 # 1.4.1
 
 - Update compatibility to Slay the Spire 2 v0.111.1; require the same patch on every co-op client.

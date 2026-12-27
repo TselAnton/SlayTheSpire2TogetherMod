@@ -97,6 +97,7 @@ static class StartLab
             if (CommandLineHelper.GetValue("demo-startup") == "on")
             { Log.Info("[DemoLab] STARTUP PASS: reached native main menu."); NGame.Instance!.GetTree().Quit(); return; }
             DemoSettings.SeparateButton = true; DemoSettings.AllActivities = true;
+            DemoSettings.AutoExitOnUndo = true;
             DemoSettings.AutoObserve = false; DemoSettings.AutoExitTurn = false; DemoSettings.AutoExitRoom = false;
             var game = NGame.Instance!;
             ProfileOracle.Run();
@@ -244,6 +245,11 @@ public partial class LabOracle : Node
         }
         if (_phase == 2 && !_switchVerified && now - _start > 10000)
         {
+            if (CombatManager.Instance.IsPlayerReadyToEndTurn(Players[0]) || DemoController.IsViewing
+                || RewardDemoController.IsViewing || !NCombatRoom.Instance!.Ui.Hand.Visible)
+                Log.Error("[DemoLab] FAIL: native undo did not restore the observer's own hand.");
+            else Log.Info("[DemoLab] PASS: native undo exits manual observation and restores the local hand.");
+            DemoController.Current!.EnterDemo(2);
             var controller = RewardDemoController.Current!;
             var third = controller.GetNode<TextureButton>("AvatarDemoEye_3");
             third.EmitSignal(BaseButton.SignalName.Pressed);
@@ -704,7 +710,7 @@ public partial class LabOracle : Node
     {
         if (CommandLineHelper.GetValue("demo-stress") == "on") return; // Preserve the full-run visual evidence.
         await ToSignal(GetTree().CreateTimer(.5), SceneTreeTimer.SignalName.Timeout);
-        string directory = Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath())!, "..", "validation-1.4.1");
+        string directory = Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath())!, "..", "validation-1.4.2");
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, $"lab-{name}.png");
         GetViewport().GetTexture().GetImage().SavePng(path);
@@ -909,7 +915,7 @@ public partial class LabOracle : Node
             await RunManager.Instance.EnterRoomDebug(RoomType.Event, model: ModelDb.Event<MegaCrit.Sts2.Core.Models.Events.Neow>(), showTransition: false);
             await AuditActivity("ancient-event");
             await Audit140Enemies();
-            Log.Info("[DemoLab] 1.4.1 LAB FINISHED.");
+            Log.Info("[DemoLab] 1.4.2 LAB FINISHED.");
         }
         catch (Exception e) { Log.Error("[DemoLab] ACTIVITIES FAILED: " + e); }
     }

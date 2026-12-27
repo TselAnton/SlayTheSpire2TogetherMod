@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $repoDir = Split-Path -Parent $PSScriptRoot
 $labDir = Join-Path $repoDir 'artifacts/lab'
 $labExe = (Resolve-Path -LiteralPath (Join-Path $labDir 'SlayTheSpire2.exe')).Path
-$auditDir = Join-Path $repoDir 'artifacts/validation-1.4.1'
+$auditDir = Join-Path $repoDir 'artifacts/validation-1.4.2'
 if ($Runs -lt 1 -or $Runs -gt 20) { throw 'Choose 1 to 20 isolated startup runs.' }
 if (Get-Process SlayTheSpire2 -ErrorAction SilentlyContinue | Where-Object Path -eq $labExe) { throw 'Finish and stop the current isolated lab first.' }
 $hash = (Get-FileHash -LiteralPath "$labDir/mods/Sts2Demo/Sts2Demo.dll" -Algorithm SHA256).Hash

@@ -55,6 +55,7 @@ public partial class DemoController : Control
     private readonly DemoCombatPerspective _perspective = new();
     private uint? _localSelected;
     private bool _wasReady, _autoFollowing, _automaticChange, _allReady;
+    private bool _exitOnUndoPending;
     private Texture2D? _eye;
     private Tween? _transition;
     private uint _handSequence;
@@ -80,6 +81,7 @@ public partial class DemoController : Control
         _net = RunManager.Instance.NetService;
         _net.RegisterMessageHandler<DemoPresenceMessage>(ReceivePresence);
         _net.RegisterMessageHandler<DemoHandMessage>(ReceiveHand);
+        CombatManager.Instance.PlayerUnendedTurn += OnPlayerUnendedTurn;
         if (RunManager.Instance.RunLobby is { } lobby)
         {
             lobby.RemotePlayerDisconnected += ResetPeer;
@@ -461,12 +463,20 @@ public partial class DemoController : Control
             : target.TargetKind == 1 ? RunManager.Instance.DebugOnlyGetState()?.GetPlayer(target.TargetId)?.Creature : null;
     }
 
+    private void OnPlayerUnendedTurn(Player player)
+    {
+        // Readiness also resets at round boundaries. Only an explicit local undo should close the view.
+        if (player.NetId == _net?.NetId && DemoSettings.AutoExitOnUndo && (_session.Active || RewardDemoController.IsViewing))
+            _exitOnUndoPending = true;
+    }
+
     private void UpdateAutomaticObservation()
     {
         var manager = CombatManager.Instance;
         var players = RunManager.Instance.DebugOnlyGetState()?.Players;
         var me = players?.FirstOrDefault(p => p.NetId == _net?.NetId);
-        if (!manager.IsInProgress || me?.PlayerCombatState == null) { _wasReady = false; _autoFollowing = false; return; }
+        if (!manager.IsInProgress || me?.PlayerCombatState == null)
+        { _wasReady = _autoFollowing = _exitOnUndoPending = false; return; }
         bool ready = manager.IsPlayerReadyToEndTurn(me);
         if (!ready) _autoFollowing = false;
         else if (!_wasReady && DemoSettings.AutoObserve) _autoFollowing = true;
@@ -480,8 +490,13 @@ public partial class DemoController : Control
         _automaticChange = true;
         try
         {
-            if (DemoSettings.AutoExitTurn && turnEnded)
-            { ExitDemo(); RewardDemoController.Current?.Exit(); return; }
+            if (_exitOnUndoPending || (DemoSettings.AutoExitTurn && turnEnded))
+            {
+                _exitOnUndoPending = false;
+                ExitDemo();
+                RewardDemoController.Current?.Exit();
+                return;
+            }
             if (!_autoFollowing || !DemoSettings.AutoObserve || next == null) return;
             var current = Target ?? players?.FirstOrDefault(p => p.NetId == RewardDemoController.ObservedPlayerId);
             if (current != null && !manager.IsPlayerReadyToEndTurn(current) && current.Creature.IsAlive) return;
@@ -632,6 +647,7 @@ public partial class DemoController : Control
 
     public override void _ExitTree()
     {
+        CombatManager.Instance.PlayerUnendedTurn -= OnPlayerUnendedTurn;
         var rewardsTarget = !CombatManager.Instance.IsInProgress ? _session.Target : null;
         ExitDemo();
         if (rewardsTarget.HasValue && RunManager.Instance.IsInProgress) RewardDemoController.ContinueAfterCombat(rewardsTarget);
